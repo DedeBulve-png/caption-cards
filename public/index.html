@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Caption Cards</title>
+<style>
+:root{--bg:#14161f;--card:#1f2333;--ink:#f2f3f8;--mute:#9aa0b8;--acc:#ffcf33;--ok:#4cd697}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 system-ui,sans-serif;padding:16px;max-width:560px;margin:auto}
+h1{font-size:26px;margin:8px 0 16px}h2{font-size:19px;margin:18px 0 8px}
+input,textarea{width:100%;padding:12px;border-radius:10px;border:2px solid #333a55;background:#0f111a;color:var(--ink);font:inherit;margin:6px 0}
+textarea{min-height:90px;resize:vertical}
+button{font:inherit;font-weight:600;padding:13px 16px;border-radius:12px;border:0;background:var(--acc);color:#222;width:100%;margin:6px 0;cursor:pointer}
+button.sec{background:#2d3350;color:var(--ink)}button:disabled{opacity:.4}
+.card{background:var(--card);border-radius:12px;padding:14px;margin:8px 0}
+.hand{background:#fff;color:#14161f;text-align:left;font-weight:500}
+.hand.sel,.ans.sel{outline:4px solid var(--acc)}
+.ans{background:#fff;color:#14161f;border-radius:12px;padding:16px;margin:10px 0;cursor:pointer;font-weight:500}
+.code{font-size:44px;letter-spacing:8px;text-align:center;font-weight:800;color:var(--acc)}
+.mute{color:var(--mute);font-size:15px}.err{color:#ff7a7a;min-height:22px}
+.row{display:flex;justify-content:space-between;padding:5px 0}.row.j b{color:var(--acc)}
+.win{border:3px solid var(--ok)}
+</style>
+</head>
+<body>
+<h1>🎬 Caption Cards</h1>
+<div id="app"></div>
+<script>
+const app = document.getElementById('app');
+let S = null, es = null, sel = null, msg = '', draft = '', home = { name: localStorage.getItem('name') || '' };
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const sess = () => { try { return JSON.parse(localStorage.getItem('sess')); } catch (e) { return null; } };
+
+async function api(body) {
+  const r = await fetch('/api', { method: 'POST', body: JSON.stringify(body) });
+  return r.json();
+}
+function connect(room, pid) {
+  if (es) es.close();
+  localStorage.setItem('sess', JSON.stringify({ room, pid }));
+  es = new EventSource('/events?room=' + room + '&pid=' + pid);
+  es.onmessage = e => { S = JSON.parse(e.data); render(); };
+  es.onerror = () => { if (es.readyState === 2) { localStorage.removeItem('sess'); S = null; msg = 'That game is no longer available.'; render(); } };
+}
+async function act(a) {
+  const s = sess();
+  const r = await api({ ...a, room: s.room, pid: s.pid });
+  if (r.error) { msg = r.error; render(); } else msg = '';
+}
+async function enter(kind) {
+  const name = document.getElementById('name').value.trim();
+  localStorage.setItem('name', name); home.name = name;
+  const body = { action: kind, name };
+  if (kind === 'create') body.cards = document.getElementById('cards').value;
+  else body.room = document.getElementById('room').value.trim();
+  const r = await api(body);
+  if (r.error) { msg = r.error; return render(); }
+  msg = ''; connect(r.room, r.pid);
+}
+
+function render() {
+  const ae = document.activeElement, keep = ae && ae.id === 'own';
+  if (keep) draft = ae.value;
+  if (S && S.phase !== 'judge') sel = null;
+  app.innerHTML = S ? game() : homeView();
+  const own = document.getElementById('own');
+  if (own) { own.value = draft; if (keep) own.focus(); }
+}
+function homeView() {
+  return `<div class="card"><input id="name" placeholder="Your name" maxlength="20" value="${esc(home.name)}">
+  <button onclick="enter('create')">Create a new game</button>
+  <details><summary class="mute">Use my own cards for this game (optional)</summary>
+  <textarea id="cards" placeholder="Paste cards here, one per line. Leave empty to use the default deck."></textarea></details></div>
+  <div class="card"><input id="room" placeholder="Room code" maxlength="4" style="text-transform:uppercase">
+  <button class="sec" onclick="enter('join')">Join a game</button></div>
+  <div class="err">${esc(msg)}</div>`;
+}
+function board() {
+  return '<div class="card">' + S.players.map(p =>
+    `<div class="row ${p.id === S.judgeId ? 'j' : ''}"><span>${p.id === S.judgeId ? '⚖️ <b>' + esc(p.name) + '</b>' : esc(p.name)}${p.id === S.myId ? ' (you)' : ''}${S.phase === 'play' && p.done ? ' ✅' : ''}</span><b>${p.score}</b></div>`
+  ).join('') + '</div>';
+}
+function game() {
+  const me = S.myId, judge = S.judgeId === me, host = S.hostId === me;
+  const jn = (S.players.find(p => p.id === S.judgeId) || {}).name;
+  let h = '';
+  if (S.phase === 'lobby') {
+    h += `<div class="mute" style="text-align:center">Room code</div><div class="code">${S.code}</div>${board()}`;
+    h += host ? `<button onclick="act({action:'start'})" ${S.players.length < 3 ? 'disabled' : ''}>Start game (${S.players.length} players)</button><div class="mute">Needs at least 3 players.</div>`
+              : '<div class="mute">Waiting for the host to start…</div>';
+  } else {
+    h += `<div class="mute">Room ${S.code} · Round ${S.round}</div>`;
+    if (S.phase === 'play') {
+      const waiting = S.players.filter(p => p.id !== S.judgeId && !p.done).length;
+      if (judge) {
+        h += `<h2>You're the judge ⚖️</h2><div class="card">Play the video for everyone. Answers in: ${S.players.length - 1 - waiting} / ${S.players.length - 1}</div>
+        <button class="sec" onclick="act({action:'reveal'})">Show answers now</button>`;
+      } else if (S.mySub !== null) {
+        h += `<h2>Submitted ✅</h2><div class="card">${esc(S.mySub)}</div><div class="mute">Waiting for ${waiting} more…</div>`;
+      } else {
+        h += `<h2>Watch the video, then play a card</h2>`;
+        S.hand.forEach((c, i) => h += `<button class="hand" onclick="act({action:'submit',card:${i}})">${esc(c)}</button>`);
+        h += `<h2>…or write your own</h2><textarea id="own" maxlength="200" placeholder="Your caption"></textarea>
+        <button onclick="sendOwn()">Send my caption</button>`;
+      }
+    } else if (S.phase === 'judge') {
+      h += `<h2>${judge ? 'Pick your favorite' : esc(jn) + ' is choosing…'}</h2>`;
+      S.answers.forEach((a, i) => h += `<div class="ans ${sel === i ? 'sel' : ''}" ${judge ? `onclick="sel=${i};render()"` : ''}>${esc(a)}</div>`);
+      if (judge) h += `<button ${sel === null ? 'disabled' : ''} onclick="act({action:'pick',index:sel});sel=null">Pick this one 🏆</button>`;
+    } else if (S.phase === 'result') {
+      const r = S.result;
+      h += `<h2>🏆 ${esc(r.winner)} wins the round</h2><div class="ans win">${esc(r.text)}</div><h2>All answers</h2>`;
+      r.all.forEach(a => h += `<div class="card"><span class="mute">${esc(a.name)}</span><br>${esc(a.text)}</div>`);
+      if (judge || host) h += `<button onclick="act({action:'next'})">Next round →</button>`;
+      else h += '<div class="mute">Waiting for the next round…</div>';
+    }
+    h += '<h2>Scores</h2>' + board();
+  }
+  return h + `<div class="err">${esc(msg)}</div>`;
+}
+function sendOwn() {
+  const t = document.getElementById('own').value.trim();
+  draft = ''; act({ action: 'submit', text: t });
+}
+const s0 = sess();
+if (s0) connect(s0.room, s0.pid); else render();
+</script>
+</body>
+</html>

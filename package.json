@@ -1,0 +1,8 @@
+{
+  "name": "caption-cards",
+  "version": "1.0.0",
+  "description": "Video caption party game",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" }
+}
