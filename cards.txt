@@ -1,32 +1,32 @@
-# YOUR CARDS: one card per line. Lines starting with # are ignored.
-# Delete these examples and paste in your own, as many as you like.
-Me, five minutes before the deadline
-Absolutely not
-My cat, probably
-Nobody:
-Trust me, I'm a professional
-This is fine
-Mom, I can explain
-I regret everything
-And that's why I don't go outside
-Plot twist: it was Dave all along
-Local man discovers gravity
-Monday morning energy
-Me pretending to understand the plan
-Sir, this is a Wendy's
-Not today, Satan
-Gordon Ramsay is going to be so angry
-That escalated quickly
-Technically correct, the best kind of correct
-The group chat after midnight
-Emotional damage
-My last two brain cells
-Who let the dogs out?
-Please do not tell my landlord
-Task failed successfully
-Skill issue
-Fun fact: nobody asked
-Lithuanian winter, but make it dramatic
-Me explaining myself to the police
-When the WiFi drops mid-sentence
-A solid 3 out of 10
+# TAVO KORTOS: viena korta eilutėje. Eilutės, prasidedančios #, ignoruojamos.
+# Ištrink šiuos pavyzdžius ir įklijuok savo korteles – gali jų turėti kiek nori.
+Aš likus penkioms minutėms iki termino
+Tikrai ne
+Turbūt mano katė
+Niekas:
+Pasitikėk manimi, aš profesionalas
+Viskas gerai
+Mama, aš galiu paaiškinti
+Gailiuosi dėl visko
+Todėl aš ir neinu į lauką
+Siužeto posūkis: visą laiką kaltas buvo Jonas
+Vietinis vyras atrado gravitaciją
+Pirmadienio ryto energija
+Apsimetu, kad suprantu planą
+Šiandien ne, šėtone
+Gordonas Ramzis bus įsiutęs
+Tai greitai paaštrėjo
+Techniškai teisu – pati geriausia teisybė
+Grupės pokalbis po vidurnakčio
+Emocinė žala
+Paskutinės dvi mano smegenų ląstelės
+Kas paleido šunis?
+Tik nesakyk mano šeimininkui
+Užduotis nesėkmingai sėkmingai įvykdyta
+Gebėjimų problema
+Smagus faktas: niekas neklausė
+Lietuviška žiema, bet dramatiškai
+Aiškinuosi policijai
+Kai internetas dingsta pusiau sakinio
+Tvirti 3 balai iš 10
+Sakė, kad bus nesunku
