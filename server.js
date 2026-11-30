@@ -28,12 +28,15 @@ function newCode() {
   return c;
 }
 function draw(r) {
-  if (!r.deck.length) r.deck = shuffle(r.allCards.slice());
-  return r.deck.pop();
+  if (!r.deck.length) {
+    // Deck is empty: shuffle the discard pile (except freehand captions) back in.
+    r.deck = shuffle(r.discard.filter(c => !c.free).map(c => c.text));
+    r.discard = r.discard.filter(c => c.free);
+  }
+  return r.deck.pop() || null;
 }
 function addPlayer(r, name) {
   const p = { id: rid(), name: name.slice(0, 20), score: 0, hand: [], conn: null };
-  for (let i = 0; i < HAND_SIZE; i++) p.hand.push(draw(r));
   r.players.push(p);
   return p;
 }
@@ -42,6 +45,8 @@ function view(r, pid) {
   return {
     code: r.code, phase: r.phase, round: r.round + 1, hostId: r.hostId, judgeId: r.judgeId, myId: pid,
     players: r.players.map(p => ({ id: p.id, name: p.name, score: p.score, done: !!r.subs[p.id] })),
+    deckCount: r.deck.length, discardCount: r.discard.length, subCount: Object.keys(r.subs).length,
+    discard: r.discard.slice(-150).reverse(),
     hand: me ? me.hand : [],
     mySub: me && r.subs[pid] ? r.subs[pid].text : null,
     answers: r.phase === 'judge' ? r.answers.map(a => a.text) : null,
@@ -56,10 +61,7 @@ function broadcast(r) {
 }
 function toJudge(r) {
   r.phase = 'judge';
-  r.answers = shuffle(Object.entries(r.subs).map(([pid, s]) => ({ pid, text: s.text })));
-}
-function allIn(r) {
-  return r.players.filter(p => p.id !== r.judgeId).every(p => r.subs[p.id]);
+  r.answers = shuffle(Object.entries(r.subs).map(([pid, s]) => ({ pid, text: s.text, free: s.free })));
 }
 function startRound(r) {
   r.judgeId = r.players[r.round % r.players.length].id;
@@ -74,7 +76,7 @@ function handle(body) {
     const custom = (body.cards || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
     const cards = custom.length >= 10 ? custom : loadCards();
     const r = { code: newCode(), phase: 'lobby', round: 0, players: [], subs: {}, answers: [], result: null,
-      allCards: cards, deck: shuffle(cards.slice()), touched: Date.now() };
+      deck: shuffle(cards.slice()), discard: [], touched: Date.now() };
     const p = addPlayer(r, name);
     r.hostId = p.id;
     rooms[r.code] = r;
@@ -96,16 +98,20 @@ function handle(body) {
     if (r.players.length < 3) return { error: 'Need at least 3 players' };
     startRound(r);
   } else if (action === 'submit' && r.phase === 'play' && pid !== r.judgeId && !r.subs[pid]) {
-    let text;
+    let text, free = false;
     if (Number.isInteger(body.card) && me.hand[body.card] !== undefined) {
       text = me.hand.splice(body.card, 1)[0];
-      me.hand.push(draw(r));
     } else {
       text = String(body.text || '').trim().slice(0, 200);
+      free = true;
     }
     if (!text) return { error: 'Write something first' };
-    r.subs[pid] = { text };
-    if (allIn(r)) toJudge(r);
+    r.subs[pid] = { text, free };
+  } else if (action === 'draw' && me.hand.length < HAND_SIZE) {
+    const c = draw(r);
+    if (c) me.hand.push(c); else return { error: 'No cards left to draw' };
+  } else if (action === 'drawfull') {
+    while (me.hand.length < HAND_SIZE) { const c = draw(r); if (!c) break; me.hand.push(c); }
   } else if (action === 'reveal' && r.phase === 'play' && pid === r.judgeId) {
     if (!Object.keys(r.subs).length) return { error: 'No answers yet' };
     toJudge(r);
@@ -116,6 +122,7 @@ function handle(body) {
     w.score++;
     r.result = { winner: w.name, text: a.text,
       all: r.answers.map(x => ({ name: r.players.find(p => p.id === x.pid).name, text: x.text })) };
+    r.answers.forEach(x => r.discard.push({ text: x.text, free: !!x.free, win: x === a, by: r.players.find(p => p.id === x.pid).name }));
     r.phase = 'result';
   } else if (action === 'next' && r.phase === 'result' && (pid === r.judgeId || pid === r.hostId)) {
     r.round++;
